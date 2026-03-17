@@ -57,3 +57,5 @@ Version     : 2.4.620
 * `httpd`: `2.4.620`
 
 ## Web Server Architecture
+
+![Web Server Architecture](images/Web_Server_Architecture.png)
