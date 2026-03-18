@@ -4,9 +4,14 @@ echo "Starting post-restore permissions setup..."
 
 TWIKI_DIR="/home/Downloads/TWiki/twiki"
 TLS_KEY="/etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key"
+TLS_CERTS_DIR="/etc/pki/tls/certs/"
 
 echo "Setting TLS key ownership..."
 chown root:root "$TLS_KEY"
+
+echo "Setting TLS certs ownership..."
+chown root:root "$TLS_CERTS_DIR"/thuner-gw.cpp.ualberta.ca.crt
+chown root:root "$TLS_CERTS_DIR"/intermediate_thuner-gw.cpp.ualberta.ca.crt
 
 echo "Setting base TWiki ownership (root:apache)..."
 chown -R root:apache "$TWIKI_DIR"
