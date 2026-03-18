@@ -2,6 +2,8 @@
 
 After restoring the backup, file ownership and permissions must be adjusted to ensure proper operation of Apache and the TWiki application.
 
+![Fix Permissions Architecture](../images/Fix_Permissions_Architecture.png)
+
 ## Set up permissions
 
 Run the script as **root**:
