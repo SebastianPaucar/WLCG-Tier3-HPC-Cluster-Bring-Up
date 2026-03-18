@@ -71,3 +71,97 @@ The architecture follows a traditional CGI-based model, where Apache acts as the
 * **Application Layer (TWiki) (`/home/Downloads/TWiki/twiki`)**: Perl-based web application executed via Apache CGI.
 * **Security Layer (`/etc/pki/tls`)**: Stores SSL/TLS certificates and private keys.
 * **Logging Layer (`/var/log/httpd`)**: Captures access and error logs for monitoring and debugging.
+
+## Legacy Dependency Resolution (GNU RCS / TWiki)
+
+The binary `rlog` is required by TWiki and it is not integrated on the target system by default.
+
+```bash
+[root@thuner-gw07 ~]# which rlog
+/usr/bin/which: no rlog in (/root/.local/bin:/root/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin)
+[root@thuner-gw07 ~]# ls /usr/bin/rlog
+ls: cannot access '/usr/bin/rlog': No such file or directory
+[root@thuner-gw07 ~]# rpm -qa | grep rcs
+```
+
+Attempts to install directly failed:
+
+```bash
+[root@thuner-gw07 ~]#  sudo dnf install rcs
+Last metadata expiration check: 3:25:23 ago on Sun Mar 15 11:59:02 2026.
+No match for argument: rcs
+Error: Unable to find a match: rcs
+```
+
+> **Root cause:** TWiki depends on GNU RCS (`rlog`, `ci`, `co`), but in RHEL/AlmaLinux 9, the `rcs` package is no longer in base repositories. It is available via **EPEL (Extra Packages for Enterprise Linux)**.
+
+Install `rcs` from `epel`:
+
+```bash
+[root@thuner-gw07 ~]# sudo dnf install rcs
+Last metadata expiration check: 0:00:10 ago on Sun Mar 15 15:25:50 2026.
+Dependencies resolved.
+=================================================================================================================================================================================
+ Package                                Architecture                              Version                                          Repository                               Size
+=================================================================================================================================================================================
+Installing:
+ rcs                                    x86_64                                    5.10.1-12.el9                                    epel                                    231 k
+
+Transaction Summary
+=================================================================================================================================================================================
+Install  1 Package
+
+Total download size: 231 k
+Installed size: 504 k
+Is this ok [y/N]: y
+Downloading Packages:
+rcs-5.10.1-12.el9.x86_64.rpm                                                                                                                     1.2 MB/s | 231 kB     00:00    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Total                                                                                                                                            498 kB/s | 231 kB     00:00     
+Extra Packages for Enterprise Linux 9 - x86_64                                                                                                    53 kB/s | 1.6 kB     00:00    
+Importing GPG key 0x3228467C:
+ Userid     : "Fedora (epel9) <epel@fedoraproject.org>"
+ Fingerprint: FF8A D134 4597 106E CE81 3B91 8A38 72BF 3228 467C
+ From       : /etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-9
+Is this ok [y/N]: y
+Key imported successfully
+Running transaction check
+Transaction check succeeded.
+Running transaction test
+Transaction test succeeded.
+Running transaction
+  Preparing        :                                                                                                                                                         1/1 
+  Installing       : rcs-5.10.1-12.el9.x86_64                                                                                                                                1/1 
+  Running scriptlet: rcs-5.10.1-12.el9.x86_64                                                                                                                                1/1 
+  Verifying        : rcs-5.10.1-12.el9.x86_64                                                                                                                                1/1 
+
+Installed:
+  rcs-5.10.1-12.el9.x86_64                                                                                                                                                       
+
+Complete!
+```
+
+So let's verifiy it:
+
+```bash
+[root@thuner-gw07 ~]# which rlog
+/usr/bin/rlog
+[root@thuner-gw07 ~]# rlog -h
+rlog: no input file
+rlog aborted
+[root@thuner-gw07 ~]# ls -l /usr/bin/rlog
+-rwxr-xr-x. 1 root root 817 May 12  2025 /usr/bin/rlog
+```
+
+TWiki relies on legacy version control tools (GNU RCS), which are no longer part of the default RHEL9 repositories (even though it was implicitly available in Scientific Linux) and must be installed via EPEL.
+
+## Backup Procedure (Source System)
+
+Perform a full backup of the Apache web server and TWiki environment on the source system (`thuner-gw`) prior to migration by running as **root**:
+
+```bash
+[root@thuner-gw ~]# nohup bash FullWebServerBackup.sh > FullWebServerBackup_$(date +%F_%H-%M-%S).out 2>&1 &
+[1] 16397
+```
+
+This step is mandatory before performing any system migration or configuration changes.
