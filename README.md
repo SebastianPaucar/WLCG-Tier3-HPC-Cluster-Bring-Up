@@ -157,11 +157,48 @@ TWiki relies on legacy version control tools (GNU RCS), which are no longer part
 
 ## Backup Procedure (Source System)
 
-Perform a full backup of the Apache web server and TWiki environment on the source system (`thuner-gw`) prior to migration by running as **root**:
+Perform a full backup of the Apache web server and TWiki environment on the source system (`thuner-gw`) prior to migration by running as **root** on the background:
 
 ```bash
 [root@thuner-gw ~]# nohup bash FullWebServerBackup.sh > FullWebServerBackup_$(date +%F_%H-%M-%S).out 2>&1 &
-[1] 16397
+[root@thuner-gw ~]# cat FullWebServerBackup_2026-03-18_13-11-26.out
+Starting full web server backup...
+Log file: /root/FullBackup_2026-03-18_13-11-26.log
+
+Estimating backup size...
+5.7G	/var/www
+164K	/etc/httpd
+1.4M	/etc/pki/tls
+6.4M	/var/log/httpd
+232M	/home/Downloads/TWiki/twiki
+Total size: 5.9G	total
+
+Creating backup: /root/Full-ATLAS-Alberta-Web-Server-backup-2026-03-18_13-11-26.tar.gz
+tar: Removing leading `/' from member names
+
+Backup created successfully:
+-rw-r--r-- 1 root root 5.8G Mar 18 13:22 /root/Full-ATLAS-Alberta-Web-Server-backup-2026-03-18_13-11-26.tar.gz
+
+Backup process completed.
+[root@thuner-gw ~]# tar -tzf Full-ATLAS-Alberta-Web-Server-backup-2026-03-18_13-11-26.tar.gz | head
+var/www/
+var/www/html/
+var/www/html/index.html
+var/www/html/cpp_dir/
+var/www/html/cpp_dir/update.cpp~
+var/www/html/cpp_dir/bck/
+var/www/html/cpp_dir/cpp.backup.Dec.17.2012_1139.tgz
+var/www/html/cpp_dir/update.prototype.cpp~
+var/www/html/cpp_dir/access/
+var/www/html/cpp_dir/access/.csr_prototype.users
 ```
 
 This step is mandatory before performing any system migration or configuration changes.
+
+## Restore Procedure (Target System)
+
+Run the extraction as **root** on the target system (`thuner-gw07`) background:
+
+```bash
+[root@thuner-gw07 ~]# nohup tar -xzvf Full-ATLAS-Alberta-Web-Server-backup-2026-03-18_13-11-26.tar.gz -C / > FullWebServerRestore_$(date +%F_%H-%M-%S).out 2>&1 &
+```
