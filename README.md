@@ -66,13 +66,8 @@ The architecture follows a traditional CGI-based model, where Apache acts as the
 
 **Components:**
 
-* Apache Configuration (/etc/httpd)
-   Defines virtual hosts, CGI handling, and access control policies.
-* Web Content (/var/www)
-   Hosts static files and CGI entry points.
-* Application Layer (TWiki) (/home/Downloads/TWiki/twiki)
-   Perl-based web application executed via Apache CGI.
-* Security Layer (/etc/pki/tls)
-   Stores SSL/TLS certificates and private keys.
-* Logging Layer (/var/log/httpd)
-   Captures access and error logs for monitoring and debugging.
+* **Apache Configuration (`/etc/httpd`)**: Defines virtual hosts, CGI handling, and access control policies.
+* **Web Content (`/var/www`)**: Hosts static files and CGI entry points.
+* **Application Layer (TWiki) (`/home/Downloads/TWiki/twiki`)**: Perl-based web application executed via Apache CGI.
+* **Security Layer (`/etc/pki/tls`)**: Stores SSL/TLS certificates and private keys.
+* **Logging Layer (`/var/log/httpd`)**: Captures access and error logs for monitoring and debugging.
