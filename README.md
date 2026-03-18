@@ -202,3 +202,7 @@ Run the extraction as **root** on the target system (`thuner-gw07`) background:
 ```bash
 [root@thuner-gw07 ~]# nohup tar -xzvf Full-ATLAS-Alberta-Web-Server-backup-2026-03-18_13-11-26.tar.gz -C / > FullWebServerRestore_$(date +%F_%H-%M-%S).out 2>&1 &
 ```
+
+The restore process preserves the original filesystem structure, enabling a consistent migration of the web server environment.
+
+
