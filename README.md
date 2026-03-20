@@ -87,7 +87,7 @@ ls: cannot access '/usr/bin/rlog': No such file or directory
 Attempts to install directly failed:
 
 ```bash
-[root@thuner-gw07 ~]#  sudo dnf install rcs
+[root@thuner-gw07 ~]# dnf install rcs
 Last metadata expiration check: 3:25:23 ago on Sun Mar 15 11:59:02 2026.
 No match for argument: rcs
 Error: Unable to find a match: rcs
@@ -98,7 +98,44 @@ Error: Unable to find a match: rcs
 Install `rcs` from `epel`:
 
 ```bash
-[root@thuner-gw07 ~]# sudo dnf install rcs
+[root@thuner-gw07 ~]# dnf install epel-release
+Last metadata expiration check: 0:03:48 ago on Fri Mar 20 14:47:52 2026.
+Package epel-release-9-9.el9.noarch is already installed.
+Dependencies resolved.
+=================================================================================================================================================================================
+ Package                                        Architecture                             Version                                    Repository                              Size
+=================================================================================================================================================================================
+Upgrading:
+ epel-release                                   noarch                                   9-10.el9                                   epel                                    19 k
+
+Transaction Summary
+=================================================================================================================================================================================
+Upgrade  1 Package
+
+Total download size: 19 k
+Is this ok [y/N]: y
+Downloading Packages:
+epel-release-9-10.el9.noarch.rpm                                                                                                                 209 kB/s |  19 kB     00:00    
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Total                                                                                                                                             35 kB/s |  19 kB     00:00     
+Running transaction check
+Transaction check succeeded.
+Running transaction test
+Transaction test succeeded.
+Running transaction
+  Preparing        :                                                                                                                                                         1/1 
+  Upgrading        : epel-release-9-10.el9.noarch                                                                                                                            1/2 
+  Running scriptlet: epel-release-9-10.el9.noarch                                                                                                                            1/2 
+  Cleanup          : epel-release-9-9.el9.noarch                                                                                                                             2/2 
+  Running scriptlet: epel-release-9-9.el9.noarch                                                                                                                             2/2 
+  Verifying        : epel-release-9-10.el9.noarch                                                                                                                            1/2 
+  Verifying        : epel-release-9-9.el9.noarch                                                                                                                             2/2 
+
+Upgraded:
+  epel-release-9-10.el9.noarch                                                                                                                                                   
+
+Complete!
+[root@thuner-gw07 ~]# dnf install rcs
 Last metadata expiration check: 0:00:10 ago on Sun Mar 15 15:25:50 2026.
 Dependencies resolved.
 =================================================================================================================================================================================
