@@ -2,7 +2,7 @@
 [root@thuner-gw07 ~]# semanage fcontext -a -t cert_t "/etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key"
 [root@thuner-gw07 ~]# semanage fcontext -a -t cert_t "/etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt"
 [root@thuner-gw07 ~]# semanage fcontext -a -t cert_t "/etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt"
-``
+```
 
 ```bash
 [root@thuner-gw07 ~]# semanage fcontext -a -t httpd_sys_script_exec_t "/home/Downloads/TWiki/twiki/bin(/.*)?"
