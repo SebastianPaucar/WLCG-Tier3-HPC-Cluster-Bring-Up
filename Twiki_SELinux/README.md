@@ -1,4 +1,17 @@
 ```bash
+[root@thuner-gw07 ~]# restorecon -Rv /etc/pki/tls/private/
+[root@thuner-gw07 ~]# restorecon -Rv /home/Downloads/TWiki/twiki
+```
+
+```bash
+[root@thuner-gw07 ~]# semanage fcontext -a -t httpd_sys_script_exec_t "/home/Downloads/TWiki/twiki/bin(/.*)?"
+[root@thuner-gw07 ~]# semanage fcontext -a -t httpd_sys_script_exec_t "/home/Downloads/TWiki/twiki/bin(/.*)?"
+[root@thuner-gw07 ~]# semanage fcontext -a -t httpd_sys_content_t "/home/Downloads/TWiki/twiki(/.*)?"
+[root@thuner-gw07 ~]# semanage fcontext -a -t httpd_sys_script_exec_t "/home/Downloads/TWiki/twiki/bin(/.*)?"
+[root@thuner-gw07 ~]# semanage fcontext -a -t httpd_sys_content_t "/home/Downloads/TWiki/twiki(/.*)?"
+```
+
+```bash
 [root@thuner-gw07 ~]# chcon system_u:object_r:cert_t:s0 /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
 [root@thuner-gw07 ~]# chcon -R -t httpd_sys_script_exec_t /home/Downloads/TWiki/twiki/bin
 [root@thuner-gw07 ~]# chcon -R -t httpd_sys_content_t /home/Downloads/TWiki/twiki
