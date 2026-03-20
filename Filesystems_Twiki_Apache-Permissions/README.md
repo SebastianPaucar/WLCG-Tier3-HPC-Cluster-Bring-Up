@@ -10,12 +10,30 @@ After restoring the backup, file ownership and permissions must be adjusted to e
   * `pub/`: static assets (images, attachments)
   * `working/`: temporary files, cache, sessions
   * `lib/`:  Perl libraries required by TWiki
-* 
+* `/etc/pki/tls`: TLS/SSL cryptographic material.
+  * `private/`: private keys (`.key`)
+  * `certs/`: public certificates (`.crt`)
+
+The TWiki directory requires precise permission tuning to allow Apache to execute scripts and manage dynamic content, while the `/etc/pki/tls` directory must be strictly secured to protect sensitive cryptographic material essential for HTTPS communication.
+
+## TLS Certificates and Private Key Ownership
+
+The directory `/etc/pki/tls/` is the standard location on RHEL-based systems (RHEL, CentOS, AlmaLinux) for storing TLS/SSL cryptographic material used by services such as Apache.
+
+* `/etc/pki/tls` is essential because it enables HTTPS (secure communication), without it Apache cannot enable SSL/TLS and serve HTTPS traffic and users would see insecure HTTP connections and browser warnings or failures.
+* `/etc/pki/tls/private/` contains `thuner-gw.cpp.ualberta.ca.key` which is the (legacy) `thuner-gw` server’s private cryptographic key. It is used to decrypt HTTPS traffic and prove server identity during TLS handshake. Must be strictly protected. If compromised, attackers can impersonate the server and HTTPS security is completely broken.
+* `/etc/pki/tls/certs/` contains the server certificate (`thuner-gw.cpp.ualberta.ca.crt`) and intermediate CA certificates (`intermediate_thuner-gw.cpp.ualberta.ca.crt`). It is used by Apache to present identity to clients (browsers) and establish trusted HTTPS connections. 
+
+The following commands ensure that TLS/SSL certificate files and the associated private key have the correct ownership and permissions:
 
 ```bash
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt
+```
+These settings enforce strict security controls over sensitive cryptographic material used by Apache. Let's verify it:
+
+```bash
 [root@thuner-gw07 ~]# ls -l /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
 -rw-------. 1 root root 1834 Jul  1  2025 /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
 [root@thuner-gw07 ~]# ls -l /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt
@@ -23,6 +41,10 @@ After restoring the backup, file ownership and permissions must be adjusted to e
 [root@thuner-gw07 ~]# ls -l /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt
 -rw-r--r--. 1 root root 2358 Jul  1  2025 /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt
 ```
+
+* The private key `/etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key` is owned by `root` and accesible only by `root` (`600`)
+*
+*
 
 ```bash
 [root@thuner-gw07 ~]# chown -R root:apache /home/Downloads/TWiki/twiki
