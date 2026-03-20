@@ -11,7 +11,7 @@
 
 ```bash
 [root@thuner-gw07 ~]# sudo -u apache /home/Downloads/TWiki/twiki/bin/view
-Can't locate setlib.cfg:   ./setlib.cfg: Permission denied at /home/Downloads/TWiki/twiki/bin/view line 38.
+Cant locate setlib.cfg:   ./setlib.cfg: Permission denied at /home/Downloads/TWiki/twiki/bin/view line 38.
  at /home/Downloads/TWiki/twiki/bin/view line 38.
 	main::BEGIN() called at /home/Downloads/TWiki/twiki/bin/view line 39
 	eval {...} called at /home/Downloads/TWiki/twiki/bin/view line 39
