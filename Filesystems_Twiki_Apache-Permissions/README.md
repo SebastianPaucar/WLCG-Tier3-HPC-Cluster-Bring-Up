@@ -30,6 +30,9 @@ The following commands ensure that TLS/SSL certificate files and the associated 
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt
+[root@thuner-gw07 ~]# chmod 600 /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
+[root@thuner-gw07 ~]# chmod 644 /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt
+[root@thuner-gw07 ~]# chmod 644 /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt
 ```
 These settings enforce strict security controls over sensitive cryptographic material used by Apache. Let's verify it:
 

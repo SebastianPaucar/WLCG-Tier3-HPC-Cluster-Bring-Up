@@ -8,10 +8,13 @@ TLS_CERTS_DIR="/etc/pki/tls/certs/"
 
 echo "Setting TLS key ownership..."
 chown root:root "$TLS_KEY"
+chmod 600 "$TLS_KEY"
 
 echo "Setting TLS certs ownership..."
 chown root:root "$TLS_CERTS_DIR"/thuner-gw.cpp.ualberta.ca.crt
 chown root:root "$TLS_CERTS_DIR"/intermediate_thuner-gw.cpp.ualberta.ca.crt
+chmod 644 "$TLS_CERTS_DIR"/thuner-gw.cpp.ualberta.ca.crt 
+chmod 644 "$TLS_CERTS_DIR"/intermediate_thuner-gw.cpp.ualberta.ca.crt
 
 echo "Setting base TWiki ownership (root:apache)..."
 chown -R root:apache "$TWIKI_DIR"
