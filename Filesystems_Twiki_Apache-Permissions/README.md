@@ -1,9 +1,16 @@
 # Filesystem Twiki-Apache Permissions and Ownership Configuration
 
-After restoring the backup, file ownership and permissions must be adjusted to ensure proper operation of Apache and the TWiki application.
+After restoring the backup, file ownership and permissions must be adjusted to ensure proper operation of Apache and the TWiki application. The diagram below provides the filesystem struture and identify the key directories that require permission and ownership configuration.
 
 ![Fix Permissions Architecture](../images/Fix_Permissions_Architecture.png)
 
+* `/home/Downloads/TWiki/twiki`: Full TWiki application stack.
+  * `bin/`: CGI scripts (Perl executables used by Apache)
+  * `data/`: TWiki content
+  * `pub/`: static assets (images, attachments)
+  * `working/`: temporary files, cache, sessions
+  * `lib/`:  Perl libraries required by TWiki
+* 
 
 ```bash
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
