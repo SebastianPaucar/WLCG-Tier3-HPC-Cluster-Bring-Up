@@ -198,6 +198,28 @@ Traversal chain is no longer broken. SELinux does not care where the app lives, 
 
 > Running web apps under `/home` is unconventional but valid with correct labeling.
 
+## SELinux booleans
+
+Runtime policy switches that enable/disable predefined access rules. SELinux booleans modify policy behavior, not file labeling.
+
+```bash
+[root@thuner-gw07 ~]# setsebool -P httpd_enable_homedirs on
+[root@thuner-gw07 ~]# setsebool -P httpd_enable_cgi on
+```
+
+* TWiki is on `/home/`. `httpd_enable_homedirs` allows Apache (`httpd`) to access user home directories (`/home/*`).
+* `bin/view` is CGI Perl, needed for TWiki. `httpd_enable_cgi` allows execution of CGI scripts by Apache.
+* `-P` make this persistent after reboot.
+
+Let's verify it:
+
+```bash
+[root@thuner-gw07 ~]# getsebool httpd_enable_homedirs
+httpd_enable_homedirs --> on
+[root@thuner-gw07 ~]# getsebool httpd_enable_homedirs
+httpd_enable_homedirs --> on
+```
+
 ## Fixing SELinux Contexts
 
 Run as *root*. Note that the script contains `setenforce 1` to set the `enforcing` SELinux status, but this only affects runtime mode (temporary):

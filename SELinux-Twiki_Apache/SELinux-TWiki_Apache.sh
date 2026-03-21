@@ -33,6 +33,15 @@ echo "Fixing TWiki root directory context"
 semanage fcontext -a -t httpd_sys_content_t "$TWIKI_PATH"
 restorecon -v "$TWIKI_PATH"
 
+echo "Configuring SELinux booleans for httpd"
+
+setsebool -P httpd_enable_homedirs on
+setsebool -P httpd_enable_cgi on
+
+echo "Verifying SELinux booleans"
+
+getsebool httpd_enable_homedirs httpd_enable_cgi
+
 echo "Switching SELinux to enforcing mode"
 
 setenforce 1
