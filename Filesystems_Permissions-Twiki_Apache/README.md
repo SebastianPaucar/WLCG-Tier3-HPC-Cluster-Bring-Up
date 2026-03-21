@@ -119,7 +119,7 @@ This ensures all Twiki CGI scripts are executable enabling Apache to execute Per
 Run the script as **root**:
 
 ```bash
-[root@thuner-gw07 Filesystems_Twiki_Apache-Permissions]$ bash SetFilesystemPermissions.sh
+[root@thuner-gw07 Filesystems_Twiki_Apache-Permissions]$ bash Filesystems_Permissions-Twiki_Apache.sh
 ```
 
 This step is mandatory after extraction and must be executed before starting Apache. Incorrect permissions may result in:
