@@ -1,6 +1,6 @@
 # Filesystem Twiki-Apache Permissions and Ownership Configuration
 
-After restoring the backup, file ownership and permissions must be adjusted to ensure proper operation of Apache and the TWiki application. The diagram below provides the filesystem struture and identify the key directories that require permission and ownership configuration.
+After restoring the backup, file ownership and permissions must be adjusted to ensure proper operation of Apache and the TWiki application. The diagram below provides the filesystem structure and identify the key directories that require permission and ownership configuration.
 
 ![Fix Permissions Architecture](../images/Fix_Permissions_Architecture.png)
 

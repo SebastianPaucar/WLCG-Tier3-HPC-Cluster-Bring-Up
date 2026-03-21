@@ -1,7 +1,25 @@
 # SELinux Context Fix for TWiki Deployment (Apache + CGI)
 
+This document describes the diagnosis and resolution of a TWiki failure caused by incorrect SELinux contexts when deploying under a non-standard directory (`/home/Downloads/TWiki`).
+
+The issue resulted in Apache being unable to execute TWiki CGI scripts despite correct UNIX permissions. The diagram below shows the required SELinux context architecture:
+
 ![Fix Permissions Architecture](../images/SELinux_Context_Architecture.png)
 
+* `/home/Downloads/TWiki/`: 
+  * `twiki/`: Defines the TWiki root as readable content for Apache; enables directory traversal and read access required for CGI execution context resolution (`httpd_sys_content_t`).
+  * `twiki/{data,pub,working,lib}`: Grants Apache read/write access; required for runtime state (sessions, cache, attachments, logs). Allows write, create, unlink, and attribute changes under HTTPD domains (`httpd_sys_rw_content_t`).
+  * `twiki/bin/*`: Labels CGI executables; permits execution by Apache (`httpd_sys_script_t`) and transition into script domain. Required for Perl CGI invocation.
+* `/etc/pki/tls/`: 
+  * `private/`: Restricts access to private key material; readable by confined services under policy rules. Prevents unauthorized domain access (`cert_t`).
+  * `certs/`: Labels public certificates and chain files; allows read access by services like Apache without exposing sensitive key material (`cert_t`).
+
+So the **execution flow** is:
+
+* `httpd_t` then traverses `httpd_sys_content_t`
+* executes `httpd_sys_script_exec_t` then transitions to `httpd_sys_script_t`
+* writes to `httpd_sys_rw_content_t`
+* reads TLS material labeled `cert_t`
 
 ```bash
 [root@thuner-gw07 ~]# semanage fcontext -a -t cert_t "/etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key"
