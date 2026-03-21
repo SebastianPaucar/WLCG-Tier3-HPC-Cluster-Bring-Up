@@ -1,3 +1,8 @@
+# SELinux Context Fix for TWiki Deployment (Apache + CGI)
+
+![Fix Permissions Architecture](../images/SELinux_Context_Architecture.png)
+
+
 ```bash
 [root@thuner-gw07 ~]# semanage fcontext -a -t cert_t "/etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key"
 [root@thuner-gw07 ~]# semanage fcontext -a -t cert_t "/etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt"
