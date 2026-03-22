@@ -31,7 +31,7 @@ Note that this public `GlobalSign` certificate includes only the DNS hostname (F
 [ Root CA ]
   GlobalSign Root CA
         ↓
-[ Client Trust store]
+[ Client Trust store ]
 ```
 
 Without the intermediate certificate, clients cannot build the full TLS chain. Certificate's `Issuer` is the `Subject` of the next certificate in the TLS chain.
@@ -57,6 +57,9 @@ When Apache is configured with a passphrase-protected private key, it requires m
 * unattended system boot
 * seamless execution of maintenance scripts
 
+## Creating a No-Passphrase TLS Private Key for Apache
+
+Remove passphrase to allow non-interactive `httpd` startup:
 
 ```bash
 [root@thuner-gw07 ~]# openssl rsa \
@@ -64,13 +67,24 @@ When Apache is configured with a passphrase-protected private key, it requires m
   -out /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
 Enter pass phrase for /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key:
 writing RSA key
+```
+
+Enforce restricted `600` permissions and `root:root` ownership on key material:
+
+```bash
 [root@thuner-gw07 ~]# chmod 600 /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
 [root@thuner-gw07 ~]# chown root:root /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
+```
+
+Now only `root` can get access to the private key. Restore SELinux context:
+
+```bash
 [root@thuner-gw07 ~]# restorecon -v /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
 [root@thuner-gw07 ~]# ls -lZ /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
 -rw-------. 1 root root unconfined_u:object_r:cert_t:s0 1704 Mar 21 18:16 /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
-[root@thuner-gw private]# systemctl restart httpd
 ```
+
+Validate certificate and private key pairing by comparing RSA `modulus` fingerprints:
 
 ```bash
 [root@thuner-gw07 ~]# openssl x509 -noout -modulus -in /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt | openssl md5
@@ -79,24 +93,15 @@ MD5(stdin)= b8fc2d1b3a4e3285e8cc727c133d761e
 MD5(stdin)= b8fc2d1b3a4e3285e8cc727c133d761e
 ```
 
+Comparing against the source system private key:
+
 ```bash
 [root@thuner-gw ~]# openssl rsa -noout -modulus -in /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key | openssl md5
 Enter pass phrase for /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key:
 (stdin)= b8fc2d1b3a4e3285e8cc727c133d761e
 ```
 
-```bash
-[root@thuner-gw07 private]# openssl rsa -noout -modulus -in /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass | openssl md5
-MD5(stdin)= b8fc2d1b3a4e3285e8cc727c133d761e
-```
-
-```bash
-[root@thuner-gw07 private]# grep "thuner"  /etc/httpd/conf.d/ssl.conf
-ServerName thuner-gw07.cpp.ualberta.ca:443
-SSLCertificateFile /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt
-SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
-SSLCertificateChainFile /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt
-```
+Thus, TLS key integrity is confirmed by the identical modulus-derived digests. Returning to the target system, restart and validate the Apache service:
 
 ```bash
 [root@thuner-gw07 ~]# systemctl restart httpd
@@ -116,4 +121,14 @@ SSLCertificateChainFile /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.c
              ├─2521760 /usr/sbin/httpd -DFOREGROUND
              ├─2521761 /usr/sbin/httpd -DFOREGROUND
              └─2521762 /usr/sbin/httpd -DFOREGROUND
+```
+
+The passphrase is no longer required for service startup.
+
+## Set up the no-passphrase key
+
+Run as *root*:
+
+```bash
+[root@thuner-gw07 SSL-Twiki_Apache] bash SSL-Twiki_Apache.bash
 ```
