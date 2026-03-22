@@ -19,8 +19,11 @@ Let's validate the certificate:
 Note that this public `GlobalSign` certificate includes only the DNS hostname (FQDN) in the SAN section. As a result, the `thuner-gw07` system reuses the TLS identity of `thuner-gw` without migrating its server identity; only the physical endpoint (IP/host) is relocated. The certificate remains valid exclusively for `thuner-gw`.
 
 > **CN (Common Name):** Subject legacy field on a `X.509` certificate. It is deprecated for modern validations. Modern browsers and clients ignores CN if SAN is present.
+
 > **SAN (Subject Alternative Name):** `X.509` extentions that defines all the valid identities.
+
 > Modern TLS clients validate server identity exclusively against the Subject Alternative Name (SAN) extension, ignoring the Common Name (CN) when SAN is present.
+
 > **Global Sign:** Commercial and public Certificate Authority (CA), included in state-of-the-art OS and browsers trust stores. Trusted by default. No warning in browsers. No need to install custom CA.
 
 Let's try with the private key:
