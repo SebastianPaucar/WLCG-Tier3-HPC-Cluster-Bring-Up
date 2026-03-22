@@ -1,5 +1,6 @@
 # SELinux-Constrained Apache SSL Deployment
 
+![SSL Architecture](../images/SSL_Architecture.png)
 
 ```bash
 [root@thuner-gw07 ~]# openssl rsa \

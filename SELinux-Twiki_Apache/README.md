@@ -4,7 +4,7 @@ This document describes the diagnosis and resolution of a TWiki failure caused b
 
 The issue resulted in Apache being unable to execute TWiki CGI scripts despite correct UNIX permissions. The diagram below shows the required SELinux context architecture:
 
-![Fix Permissions Architecture](../images/SELinux_Context_Architecture.png)
+![SELinux Architecture](../images/SELinux_Context_Architecture.png)
 
 * `/home/Downloads/TWiki/`: Marks the directory as HTTPD-accessible static content; allows Apache domain (`httpd_t` / `httpd_sys_script_t`) to traverse (`search`) and read files, but not modify them.
   * `twiki/`: Defines the TWiki root as readable content for Apache; enables directory traversal and read access required for CGI execution context resolution (`httpd_sys_content_t`).
