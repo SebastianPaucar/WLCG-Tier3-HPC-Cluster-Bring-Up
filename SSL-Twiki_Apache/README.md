@@ -1,6 +1,41 @@
 # SELinux-Constrained Apache SSL Deployment
 
+This document validates that the TLS certificates and private keys from both the source (`thuner-gw`) and target (`thuner-gw07`) systems are correctly configured and operational. The following diagram illustrates the TLS architecture of the target system:
+
 ![SSL Architecture](../images/SSL_Architecture.png)
+
+Let's validate the certificate:
+
+```bash
+[root@thuner-gw07 ~]# openssl x509 -in /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt -noout -text | grep -E "Subject|DNS|OV"
+        Issuer: C=BE, O=GlobalSign nv-sa, CN=GlobalSign RSA OV SSL CA 2018
+        Subject: C=CA, ST=Alberta, L=Edmonton, O=University of Alberta, CN=thuner-gw.cpp.ualberta.ca
+        Subject Public Key Info:
+            X509v3 Subject Alternative Name: 
+                DNS:thuner-gw.cpp.ualberta.ca
+            X509v3 Subject Key Identifier: 
+```
+
+Note that this public `GlobalSign` certificate includes only the DNS hostname (FQDN) in the SAN section. As a result, the `thuner-gw07` system reuses the TLS identity of `thuner-gw` without migrating its server identity; only the physical endpoint (IP/host) is relocated. The certificate remains valid exclusively for `thuner-gw`.
+
+> **CN (Common Name):** Subject legacy field on a `X.509` certificate. It is deprecated for modern validations. Modern browsers and clients ignores CN if SAN is present.
+> **SAN (Subject Alternative Name):** `X.509` extentions that defines all the valid identities.
+> Modern TLS clients validate server identity exclusively against the Subject Alternative Name (SAN) extension, ignoring the Common Name (CN) when SAN is present.
+> **Global Sign:** Commercial and public Certificate Authority (CA), included in state-of-the-art OS and browsers trust stores. Trusted by default. No warning in browsers. No need to install custom CA.
+
+Let's try with the private key:
+
+```bash
+[root@thuner-gw07 ~]# openssl rsa -in /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key -noout
+Enter pass phrase for /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key:
+```
+
+When Apache is configured with a passphrase-protected private key, it requires manual password entry each time the service starts. This breaks automated restarts and reboot processes. Passphrase-free (.key.nopass) private keys are used instead, enabling:
+
+* automatic `httpd` restarts
+* unattended system boot
+* seamless execution of maintenance scripts
+
 
 ```bash
 [root@thuner-gw07 ~]# openssl rsa \
