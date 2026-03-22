@@ -127,7 +127,7 @@ The passphrase is no longer required for service startup.
 
 ## Set up the no-passphrase key
 
-Run as *root*:
+Run as **root**:
 
 ```bash
 [root@thuner-gw07 SSL-Twiki_Apache] bash SSL-Twiki_Apache.bash
