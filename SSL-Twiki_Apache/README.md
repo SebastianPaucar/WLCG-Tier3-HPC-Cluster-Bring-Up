@@ -13,10 +13,28 @@ Let's validate the certificate:
         Subject Public Key Info:
             X509v3 Subject Alternative Name: 
                 DNS:thuner-gw.cpp.ualberta.ca
-            X509v3 Subject Key Identifier: 
+            X509v3 Subject Key Identifier:
+[root@thuner-gw ~]# openssl x509 -in /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt -noout -subject
+subject=C=BE, O=GlobalSign nv-sa, CN=GlobalSign GCC R3 DV TLS CA 2020
 ```
 
-Note that this public `GlobalSign` certificate includes only the DNS hostname (FQDN) in the SAN section. As a result, the `thuner-gw07` system reuses the TLS identity of `thuner-gw` without migrating its server identity; only the physical endpoint (IP/host) is relocated. The certificate remains valid exclusively for `thuner-gw`.
+Note that this public `GlobalSign` certificate includes only the DNS hostname (FQDN) in the SAN section. As a result, the `thuner-gw07` system reuses the TLS identity of `thuner-gw` without migrating its server identity; only the physical endpoint (IP/host) is relocated. The certificate remains valid exclusively for `thuner-gw`. The `Issuer` line means the certificate was signed by `GlobalSign RSA OV SSL CA 2018`, which is the intermediate CA (not the `GlobalSign` Root CA). `/etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt` is the intermediate certificate. So the complete chain is:
+
+```bash
+[ Cert ]
+  CN = thuner-gw.cpp.ualberta.ca
+  Issuer = GlobalSign RSA OV SSL CA 2018
+        ↓
+[ Intermediate ]
+  GlobalSign RSA OV SSL CA 2018
+        ↓
+[ Root CA ]
+  GlobalSign Root CA
+        ↓
+[ Client Trust store]
+```
+
+Without the intermediate certificate, clients cannot build the full TLS chain. Certificate's `Issuer` is the `Subject` of the next certificate in the TLS chain.
 
 > **CN (Common Name):** Subject legacy field on a `X.509` certificate. It is deprecated for modern validations. Modern browsers and clients ignores CN if SAN is present.
 
