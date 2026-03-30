@@ -50,7 +50,9 @@ Let's comment out the `SSLMutex` directive to ensure compatibility with the new 
 ```
 
 ## `VirtualHost` Context
-                  
+
+A new `SSLCertificateKeyFile` directive is inserted, pointing to the decrypted (`nopass`) key previously generated (`thuner-gw.cpp.ualberta.ca.key.nopass`). This change is scoped within the `VirtualHost` context, meaning it only affects the TLS configuration for that specific HTTPS endpoint (`:443`):
+
 ```bash
 [root@thuner-gw07 ~] sed -i 's|^SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key|#&|' /etc/httpd/conf.d/ssl.conf
 [root@thuner-gw07 ~] sed -i '/^#SSLCertificateKeyFile /a SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass' /etc/httpd/conf.d/ssl.conf
@@ -58,3 +60,71 @@ Let's comment out the `SSLMutex` directive to ensure compatibility with the new 
 #SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
 SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
 ```
+
+That non-passphrase version of the key (`.key.nopass`) was generated to allow:
+
+* Fully automated Apache (`httpd`) startup
+* Compatibility with `systemd`-managed services
+* Reliable recovery after reboots or failures
+
+> Removing the passphrase shifts protection responsibility to filesystem controls (FS protection `600`, `root:root` ownership, `cert_t` SELinux context enforced)
+> TLS functionality remains unchanged, as the key material itself is identical
+
+Note that:
+
+```bash
+[root@thuner-gw07 ~]# grep "thuner-gw" /etc/httpd/conf.d/ssl.conf
+ServerName thuner-gw.cpp.ualberta.ca:443
+SSLCertificateFile /etc/pki/tls/certs/thuner-gw.cpp.ualberta.ca.crt
+SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
+SSLCertificateChainFile /etc/pki/tls/certs/intermediate_thuner-gw.cpp.ualberta.ca.crt
+```
+
+And since the certificate was issued for `thuner-gw.cpp.ualberta.ca`, `ServerName` must match that certificate identity. Clients validate this during TLS handshake:
+
+* CN / SAN must match the requested hostname
+* Otherwise: certificate validation error
+
+> `thuner-gw.cpp.ualberta.ca` is the *DNS name exposed to clients*, the identity embedded in the certificate. TLS validation is based on DNS name, not system hostname.
+
+One may modify the ServerName directive to match the system hostname:
+
+```bash
+[root@thuner-gw07 ~]# hostname
+thuner-gw07.cpp.ualberta.ca
+[root@thuner-gw07 ~] sed -i 's|^ServerName thuner-gw.cpp.ualberta.ca:443|#&|' /etc/httpd/conf.d/ssl.conf
+[root@thuner-gw07 ~] sed -i '/^#ServerName /a ServerName thuner-gw07.cpp.ualberta.ca:443' /etc/httpd/conf.d/ssl.conf
+[root@thuner-gw07 ~] grep "ServerName" /etc/httpd/conf.d/ssl.conf
+#ServerName thuner-gw.cpp.ualberta.ca:443
+ServerName thuner-gw07.cpp.ualberta.ca:443
+```
+
+However, this introduces a TLS hostname mismatch (the configured `ServerName` no longer matches the certificate's subject CN/SAN `thuner-gw.cpp.ualberta.ca`). This results in a certificate validation error (certificate not trusted). This modification is only suitable for:
+
+* Temporary testing
+* Scenarios where certificate validation is intentionally bypassed (`curl -k`)
+
+> Changing `ServerName` without issuing a matching certificate breaks X.509 hostname validation, resulting in TLS endpoint identity mismatch.
+
+> In production environments, you should change `ServerName` only if the certificate also changes.
+
+
+## Migration Model
+
+During the migration:
+
+```bash
+[ Client ]
+     |
+     | HTTPS (SNI: thuner-gw.cpp.ualberta.ca)
+     v
+[ thuner-gw07 (new server) ]
+     |
+     └── Apache VirtualHost (:443)
+            ├── ServerName = thuner-gw.cpp.ualberta.ca
+            ├── Certificate = thuner-gw.cpp.ualberta.ca.crt
+            └── Private Key = matching key
+```
+
+* The service is moved, not the identity
+* `thuner-gw07`'s IP and DNS should be changed later to remove the mismatch issues
