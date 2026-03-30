@@ -50,9 +50,11 @@ Let's comment out the `SSLMutex` directive to ensure compatibility with the new 
 ```
 
 ## `VirtualHost` Context
-
+                  
 ```bash
-[root@thuner-gw ~]grep "SSLCertificateKeyFile" /etc/httpd/conf.d/ssl.conf
-SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
+[root@thuner-gw07 ~] sed -i 's|^SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key|#&|' /etc/httpd/conf.d/ssl.conf
+[root@thuner-gw07 ~] sed -i '/^#SSLCertificateKeyFile /a SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass' /etc/httpd/conf.d/ssl.conf
+[root@thuner-gw07 ~] grep "SSLCertificateKeyFile" /etc/httpd/conf.d/ssl.conf
 #SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key
+SSLCertificateKeyFile /etc/pki/tls/private/thuner-gw.cpp.ualberta.ca.key.nopass
 ```
