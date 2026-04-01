@@ -4,6 +4,8 @@ This document describes the SSL/TLS configuration structure of the `thuner-gw`'s
 
 ![httpd-ssl-conf Architecture](../images/httpd-ssl-conf_Architecture.png)
 
+> `ssl.conf` acts as the central control point for TLS encryption in the Apache server. `ssl.conf` defines the TLS/SSL configuration for Apache via `mod_ssl`, including global cryptographic parameters and per-VirtualHost endpoint identity. `ssl.conf` is the central `mod_ssl` configuration file that defines how TLS is implemented and applied to HTTPS endpoints in Apache.
+
 * **Global SSL Context:** Server-wide behavior. It is defined at the main server configuration level (outside any `<VirtualHost>` block). It is processed during `httpd` startup and initializes a base OpenSSL object, which acts as a template for all SSL-enabled virtual hosts (Apache startup = global config parsing + `mod_ssl` initializes `SSL_CTX`). This context defines process-wide TLS behavior, not individual connections, so the Global SSL Context does NOT handle client connections directly, instead it defines the baseline TLS configuration inherited by all `VirtualHosts`. 
 
 * **`VirtualHost` Context (`:443`):** HTTPS endpoint definition. Each `<VirtualHost>` block defines a TLS-enabled endpoint, bound to a specific IP:PORT (typically `:443`). For every SSL `VirtualHost`, `mod_ssl` creates a derived `SSL_CTX` instance, cloned from the global context and then overridden. The global `SSL_CTX` is the template and the `VirtualHost`'s `SSL_CTX` is the instantiated + customized one. The `VirtualHost` Context is where TLS is actually executed. It defines identity, policy, and runtime behavior per connection. It executes the TLS handshake.
@@ -101,6 +103,8 @@ thuner-gw07.cpp.ualberta.ca
 ServerName thuner-gw07.cpp.ualberta.ca:443
 ```
 
+> Each `<VirtualHost>` defines a TLS endpoint, while `ServerName` is used to match incoming requests (via SNI/Host header) to the appropriate `VirtualHost`. In Apache, a TLS endpoint is instantiated per `<VirtualHost>` bound to an `IP:port`, while `ServerName` acts as a routing discriminator (via SNI) rather than an endpoint definition.
+
 However, this introduces a TLS hostname mismatch (the configured `ServerName` no longer matches the certificate's subject CN/SAN `thuner-gw.cpp.ualberta.ca`). This results in a certificate validation error (certificate not trusted). This modification is only suitable for:
 
 * Temporary testing
@@ -130,3 +134,11 @@ During the migration:
 
 * The service is moved, not the identity
 * `thuner-gw07`'s IP and DNS should be changed later to remove the mismatch issues
+
+## Set up the configuration
+
+To run this `README.md`, execute as **root**:
+
+```bash
+[root@thuner-gw07 httpd-ssl-conf-Twiki_Apache] bash httpd-ssl-conf-Twiki_Apache.sh
+```

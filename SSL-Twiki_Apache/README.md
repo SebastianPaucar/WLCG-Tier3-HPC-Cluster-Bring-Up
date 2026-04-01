@@ -130,5 +130,5 @@ The passphrase is no longer required for service startup.
 Run as **root**:
 
 ```bash
-[root@thuner-gw07 SSL-Twiki_Apache] bash SSL-Twiki_Apache.bash
+[root@thuner-gw07 SSL-Twiki_Apache] bash SSL-Twiki_Apache.sh
 ```
