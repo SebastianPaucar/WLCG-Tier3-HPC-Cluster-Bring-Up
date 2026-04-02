@@ -7,3 +7,5 @@ The `httpd.conf` file is the **main configuration entry point** of the Apache we
 * A place for **global directives** (networking, logging, security, document roots)
 
 This is the overall low-level system HTTP architecture:
+
+![httpd-conf Architecture](../images/httpd-conf_Architecture.png)
