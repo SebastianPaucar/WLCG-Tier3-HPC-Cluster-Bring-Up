@@ -2,10 +2,196 @@
 
 The `httpd.conf` file is the **main configuration entry point** of the Apache web server. It defines the global behavior of the web server and orchestrates how incoming HTTP/HTTPS requests are processed. `httpd` is written is **Apache configuration syntax** (not Perl nor Bash). Since the `thuner-gw`SL6 machine has an older `httpd` version (`2.2.15`) than the `thuner-gw07` AL9 machine (`2.4.620`), `httpd,conf` acts primarily as:
 
-* A *core configuration layer*
+* A **core configuration layer**
 * An orchestrator of `includes` (e.g., `conf.d/*.conf`, `conf.d.modules/*.conf`)
 * A place for **global directives** (networking, logging, security, document roots)
 
-This is the overall low-level system HTTP architecture:
+This is the overall low-level system HTTP architecture of the ATLAS-Alberta web server:
 
 ![httpd-conf Architecture](../images/httpd-conf_Architecture.png)
+
+When a client sends a request:
+
+```bash
+Client - TCP (port 80/443) - Apache - Response
+```
+
+`httpd` participates in this workflow by:
+
+* **Connection Handling:** `Listen 80`. It defines which ports Apache binds to.
+* **Module System Initialization:** `IncludeOptional` and `Include` lines load runtime capabiities (SSL, rewrite, proxy, twiki, etc.).
+* **Request Routing (URL-Filesystem):** `DocumentRoot` defines the base filesystem mapping. `Alias` and `ScriptAlias` override specific URL paths. `Alias` overrides `DocumentRoot` mapping and `ScriptAlias` (executable routing) marks content as executable (CGI). `RewriteEngine` modifies the request **before final mapping** (HTTP redireectos to HTTPS).
+* **Access Control:** `<Directory>` blocks enforce access control and execution policies. It also controls features (indexes and symlinks) and whether `.htaccess` is allowed.
+* **Request Processing Features:** `mod_rewrite` rules (HTTP to HTTPS). MIME types, handlers, CGI execution. It can modify incoming requests before final resolution.
+* **Logging:** `ErrorLog`, `CustomLog`, `LogFormat`.
+
+> In general, `httpd.conf` has 3 sections: Global Environment, Main Server, Virtual Hosts
+
+## Global Environment
+
+The Global Environment defines process-level behavior such as module loading, threading model (MPM), and network bindings (`Listen`). It is the process-level configuration (pre-request phase). It defines how Apache **starts, runs and listens** before any request exists. **This section is evaluated once at startup, not per request**. It also defines:
+
+* How many processes/threads exist
+* What ports are open
+* What modules are available (e.g., `mod_rewrite`, `mod_ssl`)
+
+
+```bash
+[root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
+LoadModule auth_basic_module modules/mod_auth_basic.so
+LoadModule auth_digest_module modules/mod_auth_digest.so
+LoadModule authn_file_module modules/mod_authn_file.so
+LoadModule authn_alias_module modules/mod_authn_alias.so
+LoadModule authn_anon_module modules/mod_authn_anon.so
+LoadModule authn_dbm_module modules/mod_authn_dbm.so
+LoadModule authn_default_module modules/mod_authn_default.so
+LoadModule authz_host_module modules/mod_authz_host.so
+LoadModule authz_user_module modules/mod_authz_user.so
+LoadModule authz_owner_module modules/mod_authz_owner.so
+LoadModule authz_groupfile_module modules/mod_authz_groupfile.so
+LoadModule authz_dbm_module modules/mod_authz_dbm.so
+LoadModule authz_default_module modules/mod_authz_default.so
+LoadModule ldap_module modules/mod_ldap.so
+LoadModule authnz_ldap_module modules/mod_authnz_ldap.so
+LoadModule include_module modules/mod_include.so
+LoadModule log_config_module modules/mod_log_config.so
+LoadModule logio_module modules/mod_logio.so
+LoadModule env_module modules/mod_env.so
+LoadModule ext_filter_module modules/mod_ext_filter.so
+LoadModule mime_magic_module modules/mod_mime_magic.so
+LoadModule expires_module modules/mod_expires.so
+LoadModule deflate_module modules/mod_deflate.so
+LoadModule headers_module modules/mod_headers.so
+LoadModule usertrack_module modules/mod_usertrack.so
+LoadModule setenvif_module modules/mod_setenvif.so
+LoadModule mime_module modules/mod_mime.so
+LoadModule dav_module modules/mod_dav.so
+LoadModule status_module modules/mod_status.so
+LoadModule autoindex_module modules/mod_autoindex.so
+LoadModule info_module modules/mod_info.so
+LoadModule dav_fs_module modules/mod_dav_fs.so
+LoadModule vhost_alias_module modules/mod_vhost_alias.so
+LoadModule negotiation_module modules/mod_negotiation.so
+LoadModule dir_module modules/mod_dir.so
+LoadModule actions_module modules/mod_actions.so
+LoadModule speling_module modules/mod_speling.so
+LoadModule userdir_module modules/mod_userdir.so
+LoadModule alias_module modules/mod_alias.so
+LoadModule substitute_module modules/mod_substitute.so
+LoadModule rewrite_module modules/mod_rewrite.so
+LoadModule proxy_module modules/mod_proxy.so
+LoadModule proxy_balancer_module modules/mod_proxy_balancer.so
+LoadModule proxy_ftp_module modules/mod_proxy_ftp.so
+LoadModule proxy_http_module modules/mod_proxy_http.so
+LoadModule proxy_ajp_module modules/mod_proxy_ajp.so
+LoadModule proxy_connect_module modules/mod_proxy_connect.so
+LoadModule cache_module modules/mod_cache.so
+LoadModule suexec_module modules/mod_suexec.so
+LoadModule disk_cache_module modules/mod_disk_cache.so
+LoadModule cgi_module modules/mod_cgi.so
+LoadModule version_module modules/mod_version.so
+```
+
+```bash
+[root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep 'Include' | grep 'conf'
+Include conf.d/*.conf
+```
+
+```bash
+[root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
+<IfModule prefork.c>
+StartServers       8
+MinSpareServers    5
+MaxSpareServers   20
+ServerLimit      256
+MaxClients       256
+MaxRequestsPerChild  4000
+</IfModule>
+--
+<IfModule worker.c>
+StartServers         2
+MaxClients         150
+MinSpareThreads     25
+MaxSpareThreads     75 
+ThreadsPerChild     25
+MaxRequestsPerChild  0
+</IfModule>
+```
+
+```bash
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep 'Include' | grep 'conf'
+IncludeOptional conf.modules.d/*.conf
+Include conf.d/*.conf
+```
+
+```bash
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
+```
+
+> Global Environment = Apache Kernel or runtime layer
+
+## Main Server (Default Server)
+
+The Main Server configuration defines the default request-processing behavior for unmatched requests and provides inherited defaults for all virtual hosts. It is the fallback HTTP server configuration. This is **the base request-processing context** use when no `<VirtualHost>` matches or as **default values inherited by all `VirtualHost`**. **This section defines the default request processing pipeline** and acts as a template inherited by all `VirutalHost` blocks.
+
+> If a request comes in Client - Port `80` - No `VirtualHost` match, Apache uses the Main Server configuration.
+
+> Main Server = Default HTTP behavior + inheritance base
+
+## Virtual Hosts
+
+Contains per-endpoint / per-domain request routing contexts. Each `<VirtualHost>` defines an independent request-processing context. A `<VirtualHost>` is a fully isolated request context. It overrides:
+
+* `ServerName`
+* `DocumentRoot`
+* Logs, TLS settings, rewrite rules
+
+`VirtualHost` blocks define isolated endpoint-specific configurations (e.g., HTTPS on port `443`), overriding main server directives and enabling features such as TLS, per-domain routing, and dedicated logging. At runtime, Apache selects the appropriate `VirtualHost` based on the incoming connection’s IP/port and hostname, falling back to the Main Server configuration if no match is found.
+
+> When HTTPS request (Client - port `443`), Apache matches `Listen 443`, selects `<VirtualHost *:443>`, and then applies TLS + routing 
+
+> `VirtualHost` = isolated endpoint (HTTP or HTTPS)
+
+
+> The TLS configuration is defined in `ssl.conf`, which is included into the main Apache configuration via Include `conf.d/*.conf`. During runtime, Apache applies this configuration when handling HTTPS connections through the `mod_ssl` module.
+
+Apache loads all configs at startup and merges everything into one global configuration (there is no `.conf` module triggered later). The `.conf` files are embedded as plugin configs, so Apache builds one big config tree. After startup and loading configs, Apache now has two endpoints:
+
+* **Endpoint 1**: `Listen 80` from `htttpd.conf`. HTTP endpoint.
+  * When Apache matches `80` from the client request during runtime, it uses `httpd.conf` and rewrites to redirect the URL to HTTPS, via `RewriteRule` directives in `httpd.conf`.
+* **Endpoint 2**: `Listen 443` and `<VirtualHost *:443> blocks with `SSLEngine on`. HTTPS endpoints.
+  * When Apache sees `443` from the client, it uses `ssl.conf` and selects a `<VirtualHost *:443>` HTTPS endpoint. Becuase `SSLEngine on`, Apache uses certificate and establishes encrypted connection. 
+
+All configuration files (`conf.d.module/*.conf` and `conf.d/*.conf`) are loaded at startup via `Include` directives, forming a unified configuration tree. The HTTPS endpoint (port `443`) is defined in `ssl.conf` through a `<VirtualHost *:443>` block with `SSLEngine on`. At runtime, Apache selects the appropriate configuration based on the incoming connection’s port: port `80` is handled by the base configuration, while port `443` is handled by the SSL virtual host, where TLS negotiation occurs before standard HTTP request processing.
+
+```bash
+                 Apache STARTS
+                       │
+        ┌──────────────┴─────────────────┐
+        │                                │
+   httpd.conf                         ssl.conf
+        │                                │
+        └───────────────┬────────────────┘
+                        │
+               Unified Configuration
+                        │
+        ┌───────────────┴─────────────────┐
+        │                                 │
+   Listen 80                         Listen 443
+   (HTTP)                            (HTTPS + TLS)
+        │                                 │
+        │                                 │
+   Request comes in                 Request comes in
+   on port 80                        on port 443
+        │                                 │
+   Rewrite → HTTPS                  TLS Handshake
+        │                                 │
+        └───────────── Routing ───────────┘
+                         │
+                File / Script / Response
+```
+
+> `httpd.conf` includes `ssl.conf` at **startup**, and Apache builds a full configuration that already contains the `443` endpoint before any request happens.
+
+> Apache selects the correct endpoint based on the incoming port (`80` vs `443`)
