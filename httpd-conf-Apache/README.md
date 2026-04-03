@@ -1,6 +1,6 @@
 # `/etc/httpd/conf/httpd.conf` Configuration Architecture (Apache)
 
-The `httpd.conf` file is the **main configuration entry point** of the Apache web server. It defines the global behavior of the web server and orchestrates how incoming HTTP/HTTPS requests are processed. `httpd` is written is **Apache configuration syntax** (not Perl nor Bash). Since the `thuner-gw`SL6 machine has an older `httpd` version (`2.2.15`) than the `thuner-gw07` AL9 machine (`2.4.620`), `httpd,conf` acts primarily as:
+The `httpd.conf` file is the **main configuration entry point** of the Apache web server. It defines the global behavior of the web server and orchestrates how incoming HTTP/HTTPS requests are processed. `httpd` is written is **Apache configuration syntax** (not Perl nor Bash). Since the `thuner-gw`SL6 machine has an older `httpd` version (`2.2.15`) than the `thuner-gw07` AL9 machine (`2.4.620`), `httpd.conf` acts primarily as:
 
 * A **core configuration layer**
 * An orchestrator of `includes` (e.g., `conf.d/*.conf`, `conf.d.modules/*.conf`)
@@ -35,6 +35,52 @@ The Global Environment defines process-level behavior such as module loading, th
 * What ports are open
 * What modules are available (e.g., `mod_rewrite`, `mod_ssl`)
 
+
+```bash
+[root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "KeepAlive"
+KeepAlive Off
+MaxKeepAliveRequests 100
+KeepAliveTimeout 15
+```
+
+```bash
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "KeepAlive"
+KeepAlive On
+MaxKeepAliveRequests 100
+KeepAliveTimeout 15
+```
+
+
+```bash
+[root@thuner-gw07 ~]# apachectl -V | grep MPM
+[Fri Apr 03 13:43:34.421060 2026] [so:warn] [pid 357729:tid 357729] AH01574: module ssl_module is already loaded, skipping
+Server MPM:     event
+```
+
+```bash
+[root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
+<IfModule prefork.c>
+StartServers       8
+MinSpareServers    5
+MaxSpareServers   20
+ServerLimit      256
+MaxClients       256
+MaxRequestsPerChild  4000
+</IfModule>
+--
+<IfModule worker.c>
+StartServers         2
+MaxClients         150
+MinSpareThreads     25
+MaxSpareThreads     75
+ThreadsPerChild     25
+MaxRequestsPerChild  0
+</IfModule>
+```
+
+```bash
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
+```
 
 ```bash
 [root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
@@ -98,27 +144,6 @@ Include conf.d/*.conf
 ```
 
 ```bash
-[root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
-<IfModule prefork.c>
-StartServers       8
-MinSpareServers    5
-MaxSpareServers   20
-ServerLimit      256
-MaxClients       256
-MaxRequestsPerChild  4000
-</IfModule>
---
-<IfModule worker.c>
-StartServers         2
-MaxClients         150
-MinSpareThreads     25
-MaxSpareThreads     75 
-ThreadsPerChild     25
-MaxRequestsPerChild  0
-</IfModule>
-```
-
-```bash
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep 'Include' | grep 'conf'
 IncludeOptional conf.modules.d/*.conf
@@ -126,14 +151,173 @@ Include conf.d/*.conf
 ```
 
 ```bash
-[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
+[root@thuner-gw07 ~]# apachectl -t
+[Fri Apr 03 13:56:28.409882 2026] [so:warn] [pid 357807:tid 357807] AH01574: module ssl_module is already loaded, skipping
+[Fri Apr 03 13:56:28.415447 2026] [core:warn] [pid 357807:tid 357807] AH00117: Ignoring deprecated use of DefaultType in line 456 of /etc/httpd/conf/httpd.conf.
+[Fri Apr 03 13:56:28.415478 2026] [alias:warn] [pid 357807:tid 357807] AH00671: The Alias directive in /etc/httpd/conf/httpd.conf at line 571 will probably never match because it overlaps an earlier Alias.
+Syntax OK
 ```
+
+```bash
+[root@thuner-gw07 ~]# grep -R "ssl_module" /etc/httpd
+/etc/httpd/conf.d/ssl.conf:LoadModule ssl_module modules/mod_ssl.so
+/etc/httpd/conf.modules.d/00-ssl.conf:LoadModule ssl_module modules/mod_ssl.so
+```
+
+```bash
+[root@thuner-gw07 ~]# sed -n '571p' /etc/httpd/conf/httpd.conf
+Alias /icons/ "/var/www/icons/"
+[root@thuner-gw07 ~]# grep -R "Alias /icons/" /etc/httpd/
+/etc/httpd/conf.d/autoindex.conf:Alias /icons/ "/usr/share/httpd/icons/"
+/etc/httpd/conf/httpd.conf:Alias /icons/ "/var/www/icons/"
+```
+
+```bash
+[root@thuner-gw07 ~]# apachectl -t
+[Fri Apr 03 13:56:28.415447 2026] [core:warn] [pid 357807:tid 357807] AH00117: Ignoring deprecated use of DefaultType in line 456 of /etc/httpd/conf/httpd.conf.
+Syntax OK
+```
+
 
 > Global Environment = Apache Kernel or runtime layer
 
 ## Main Server (Default Server)
 
 The Main Server configuration defines the default request-processing behavior for unmatched requests and provides inherited defaults for all virtual hosts. It is the fallback HTTP server configuration. This is **the base request-processing context** use when no `<VirtualHost>` matches or as **default values inherited by all `VirtualHost`**. **This section defines the default request processing pipeline** and acts as a template inherited by all `VirutalHost` blocks.
+
+```bash
+[root@thuner-gw ~]# sed -n -E '/<(Directory|Files)/,/<\/(Directory|Files)>/p' /etc/httpd/conf/httpd.conf | grep -vE '^\s*#'
+<Directory />
+    Options FollowSymLinks
+    AllowOverride None
+</Directory>
+<Directory "/var/www/html">
+
+    Options Indexes FollowSymLinks
+
+    AllowOverride All
+
+    Order allow,deny
+    Allow from all
+
+</Directory>
+<Directory /hepusers/*/public_html>
+    AllowOverride FileInfo AuthConfig Limit
+    Options MultiViews Indexes SymLinksIfOwnerMatch IncludesNoExec
+    <Limit GET POST OPTIONS>
+        Order allow,deny
+        Allow from all
+    </Limit>
+    <LimitExcept GET POST OPTIONS>
+        Order deny,allow
+        Deny from all
+    </LimitExcept>
+</Directory>
+<Files ~ "^\.ht">
+    Order allow,deny
+    Deny from all
+</Files>
+<Directory "/var/www/icons">
+    Options Indexes MultiViews
+    AllowOverride None
+    Order allow,deny
+    Allow from all
+</Directory>
+<Directory "/var/www/cgi-bin">
+    AllowOverride None
+    Options None
+    Order allow,deny
+    Allow from all
+</Directory>
+    <Directory "/var/www/error">
+        AllowOverride None
+        Options IncludesNoExec
+        AddOutputFilter Includes html
+        AddHandler type-map var
+        Order allow,deny
+        Allow from all
+        LanguagePriority en es de fr
+        ForceLanguagePriority Prefer Fallback
+    </Directory>
+```
+
+```bash
+[root@thuner-gw07 ~]# sed -n -E '/<(Directory|Files)/,/<\/(Directory|Files)>/p' /etc/httpd/conf/httpd.conf | grep -vE '^\s*#'
+<Directory />
+    Options FollowSymLinks
+    AllowOverride None
+</Directory>
+<Directory "/var/www/html">
+
+    Options Indexes FollowSymLinks
+
+    AllowOverride All
+
+    Order allow,deny
+    Allow from all
+
+</Directory>
+<Directory /hepusers/*/public_html>
+    AllowOverride FileInfo AuthConfig Limit
+    Options MultiViews Indexes SymLinksIfOwnerMatch IncludesNoExec
+    <Limit GET POST OPTIONS>
+        Order allow,deny
+        Allow from all
+    </Limit>
+    <LimitExcept GET POST OPTIONS>
+        Order deny,allow
+        Deny from all
+    </LimitExcept>
+</Directory>
+<Files ~ "^\.ht">
+    Order allow,deny
+    Deny from all
+</Files>
+<Directory "/var/www/icons">
+    Options Indexes MultiViews
+    AllowOverride None
+    Order allow,deny
+    Allow from all
+</Directory>
+<Directory "/var/www/cgi-bin">
+    AllowOverride None
+    Options None
+    Order allow,deny
+    Allow from all
+</Directory>
+    <Directory "/var/www/error">
+        AllowOverride None
+        Options IncludesNoExec
+        AddOutputFilter Includes html
+        AddHandler type-map var
+        Order allow,deny
+        Allow from all
+        LanguagePriority en es de fr
+        ForceLanguagePriority Prefer Fallback
+    </Directory>
+```
+
+
+```bash
+[root@thuner-gw07 ~]# apachectl -t
+[Fri Apr 03 13:56:28.415447 2026] [core:warn] [pid 357807:tid 357807] AH00117: Ignoring deprecated use of DefaultType in line 456 of /etc/httpd/conf/httpd.conf.
+Syntax OK
+```
+
+```bash
+[root@thuner-gw ~]#   grep -vE '^\s*#'  /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
+DefaultType text/plain
+```
+
+```bash
+[root@thuner-gw07 ~]#   grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
+```
+
+```bash
+[root@thuner-gw07 ~]# apachectl -t
+Syntax OK
+```
+
 
 > If a request comes in Client - Port `80` - No `VirtualHost` match, Apache uses the Main Server configuration.
 
