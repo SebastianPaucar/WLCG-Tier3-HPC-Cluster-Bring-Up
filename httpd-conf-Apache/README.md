@@ -44,6 +44,7 @@ KeepAliveTimeout 15
 ```
 
 ```bash
+[root@thuner-gw07 ~]# sed -i 's/^\s*KeepAlive\s\+Off/KeepAlive On/' /etc/httpd/conf/httpd.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "KeepAlive"
 KeepAlive On
 MaxKeepAliveRequests 100
@@ -79,6 +80,7 @@ MaxRequestsPerChild  0
 ```
 
 ```bash
+[root@thuner-gw07 ~]# sed -i '/<IfModule \(prefork\|worker\)\.c>/,/<\/IfModule>/d' /etc/httpd/conf/httpd.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
 ```
 
@@ -139,12 +141,17 @@ LoadModule version_module modules/mod_version.so
 ```
 
 ```bash
+[root@thuner-gw07 ~]# sed -i '/^\s*LoadModule/d' /etc/httpd/conf/httpd.conf
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
+```
+
+```bash
 [root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep 'Include' | grep 'conf'
 Include conf.d/*.conf
 ```
 
 ```bash
-[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
+[root@thuner-gw07 ~]# sed -i '/Include conf.d\/\*\.conf/i IncludeOptional conf.modules.d/*.conf' /etc/httpd/conf/httpd.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep 'Include' | grep 'conf'
 IncludeOptional conf.modules.d/*.conf
 Include conf.d/*.conf
@@ -165,11 +172,21 @@ Syntax OK
 ```
 
 ```bash
+[root@thuner-gw07 ~]# sed -i '/^\s*LoadModule ssl_module/s/^/#/' /etc/httpd/conf.d/ssl.conf
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf.d/ssl.conf | grep -E 'LoadModule ssl_module'
+```
+
+```bash
 [root@thuner-gw07 ~]# sed -n '571p' /etc/httpd/conf/httpd.conf
 Alias /icons/ "/var/www/icons/"
 [root@thuner-gw07 ~]# grep -R "Alias /icons/" /etc/httpd/
 /etc/httpd/conf.d/autoindex.conf:Alias /icons/ "/usr/share/httpd/icons/"
 /etc/httpd/conf/httpd.conf:Alias /icons/ "/var/www/icons/"
+```
+
+```bash
+[root@thuner-gw07 ~]# sed -i '/^\s*Alias \/icons\//s/^/#/' /etc/httpd/conf.d/autoindex.conf
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf.d/autoindex.conf | grep -E 'Alias /icons/'
 ```
 
 ```bash
@@ -242,6 +259,23 @@ The Main Server configuration defines the default request-processing behavior fo
 ```
 
 ```bash
+[root@thuner-gw07 ~]# sed -i -E '
+  /Order allow,deny/ {
+    N
+    /Allow from all/ {
+      s/Order allow,deny\n\s*Allow from all/Require all granted/
+    }
+  }
+  /Order deny,allow/ {
+    N
+    /Deny from all/ {
+      s/Order deny,allow\n\s*Deny from all/Require all denied/
+    }
+  }
+' /etc/httpd/conf/httpd.conf
+```
+
+```bash
 [root@thuner-gw07 ~]# sed -n -E '/<(Directory|Files)/,/<\/(Directory|Files)>/p' /etc/httpd/conf/httpd.conf | grep -vE '^\s*#'
 <Directory />
     Options FollowSymLinks
@@ -253,20 +287,17 @@ The Main Server configuration defines the default request-processing behavior fo
 
     AllowOverride All
 
-    Order allow,deny
-    Allow from all
+    Require all granted
 
 </Directory>
 <Directory /hepusers/*/public_html>
     AllowOverride FileInfo AuthConfig Limit
     Options MultiViews Indexes SymLinksIfOwnerMatch IncludesNoExec
     <Limit GET POST OPTIONS>
-        Order allow,deny
-        Allow from all
+        Require all granted
     </Limit>
     <LimitExcept GET POST OPTIONS>
-        Order deny,allow
-        Deny from all
+        Require all denied
     </LimitExcept>
 </Directory>
 <Files ~ "^\.ht">
@@ -276,22 +307,19 @@ The Main Server configuration defines the default request-processing behavior fo
 <Directory "/var/www/icons">
     Options Indexes MultiViews
     AllowOverride None
-    Order allow,deny
-    Allow from all
+    Require all granted
 </Directory>
 <Directory "/var/www/cgi-bin">
     AllowOverride None
     Options None
-    Order allow,deny
-    Allow from all
+    Require all granted
 </Directory>
     <Directory "/var/www/error">
         AllowOverride None
         Options IncludesNoExec
         AddOutputFilter Includes html
         AddHandler type-map var
-        Order allow,deny
-        Allow from all
+        Require all granted
         LanguagePriority en es de fr
         ForceLanguagePriority Prefer Fallback
     </Directory>
@@ -305,12 +333,13 @@ Syntax OK
 ```
 
 ```bash
-[root@thuner-gw ~]#   grep -vE '^\s*#'  /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
+[root@thuner-gw ~]# grep -vE '^\s*#'  /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
 DefaultType text/plain
 ```
 
 ```bash
-[root@thuner-gw07 ~]#   grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
+[root@thuner-gw07 ~]# sed -i '/^\s*DefaultType/s/^/#/' /etc/httpd/conf/httpd.conf
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
 ```
 
 ```bash
