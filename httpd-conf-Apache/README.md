@@ -35,6 +35,15 @@ The Global Environment defines process-level behavior such as module loading, th
 * What ports are open
 * What modules are available (e.g., `mod_rewrite`, `mod_ssl`)
 
+Verifying the Multi-Processing Module (MPM):
+
+```bash
+[root@thuner-gw07 ~]# apachectl -V | grep MPM
+[Fri Apr 03 13:43:34.421060 2026] [so:warn] [pid 357729:tid 357729] AH01574: module ssl_module is already loaded, skipping
+Server MPM:     event
+```
+
+This confirms thata Apache is running with the `event` MPM concurrency model (the `AH01574` warning just means Apache tried to load `mod_ssl` more than once, so it detected a duplication), which provides an asynchronous, non-blocking and event-driven architecture optimized for handling persistent connections efficiently. This is desgined to handle keep-alive connections efficiently. The `thuner-gw`'s `httpd.conf` file currently sets:
 
 ```bash
 [root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "KeepAlive"
@@ -42,6 +51,8 @@ KeepAlive Off
 MaxKeepAliveRequests 100
 KeepAliveTimeout 15
 ```
+
+But modern Apache expects it `On` (old systems disbled `KeepAlive`). `event MPM` is optimized for keep-alive. So let's do: 
 
 ```bash
 [root@thuner-gw07 ~]# sed -i 's/^\s*KeepAlive\s\+Off/KeepAlive On/' /etc/httpd/conf/httpd.conf
@@ -51,12 +62,13 @@ MaxKeepAliveRequests 100
 KeepAliveTimeout 15
 ```
 
+This allows **multiple HTTP requests over a single TCP connection** (`KeepAlive = Off` induces new TCP connection per request, what means higer latency and more CPU usage for TCP + TLS), which is worse for browsers and HTTPS). `KeepAlive = On` reuses connection, loads page faster, lowers CPU usage per request, which is essential for HTTPS and modern browsers (parallel asset loading). Since we are forcing HTTP to HTTPS redirection for every client and TLS handshake is expensive, with `KeepAlive = Off` we were forcing multiple TLS handshakes per page. Set it up `On` is critical for performance, scalability and proper use of event MPM.
 
-```bash
-[root@thuner-gw07 ~]# apachectl -V | grep MPM
-[Fri Apr 03 13:43:34.421060 2026] [so:warn] [pid 357729:tid 357729] AH01574: module ssl_module is already loaded, skipping
-Server MPM:     event
-```
+> Older systems (`thuner-gw`, prefork MPM) think each connection = one process, which would mean `KeepAlive` is a wasted process, so they disabled it. Modern systems (`thuner-gw07`) think: event MPM - async handling - no problem.
+
+> `KeepAlive` was enabled to align with the event MPM architecture. Unlike legacy prefork configurations where persistent connections could exhaust process resources, the event MPM efficiently handles idle connections. Enabling `KeepAlive` significantly reduces TCP and TLS handshake overhead, improving performance for HTTPS traffic and modern browser workloads.
+
+There are still some legacy MPM (`prefork` and `worker`) blocks in `httpd.conf:`
 
 ```bash
 [root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
@@ -79,10 +91,14 @@ MaxRequestsPerChild  0
 </IfModule>
 ```
 
+Even though of that, Apache is actually running with event MPM, as defined in the module configuration directory. Those legacy configuration are not active at runtime. The system is already operating with a modern event-driven architecture (event MPM), meaning that performance improvements can be achieved primarily through configuration cleanup and alignment. So we can remove these `prefork` and `worker` legacy directives:
+
 ```bash
 [root@thuner-gw07 ~]# sed -i '/<IfModule \(prefork\|worker\)\.c>/,/<\/IfModule>/d' /etc/httpd/conf/httpd.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
 ```
+
+On another note, 
 
 ```bash
 [root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
