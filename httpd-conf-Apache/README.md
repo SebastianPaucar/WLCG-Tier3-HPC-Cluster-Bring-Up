@@ -98,7 +98,7 @@ Even though of that, Apache is actually running with event MPM, as defined in th
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E -A7 '<IfModule (prefork|worker)\.c>'
 ```
 
-On another note, 
+On another note, the `thuner-gw`'s `httpd.conf` used `LoadModule` directives to load a large number of Apache modules. This reflects a legacy configuration practice for SL and CentOS Apache systems:
 
 ```bash
 [root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
@@ -156,15 +156,21 @@ LoadModule cgi_module modules/mod_cgi.so
 LoadModule version_module modules/mod_version.so
 ```
 
+Let's migrate from that monotholic module loading to a modular package-managed loading. All `LoadModule` directives must be removed from `httpd.conf`:
+
 ```bash
 [root@thuner-gw07 ~]# sed -i '/^\s*LoadModule/d' /etc/httpd/conf/httpd.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'LoadModule'
 ```
 
+This transtions to a structured, distribution-aligned mechanism. We can see what is already done in this regard:
+
 ```bash
 [root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep 'Include' | grep 'conf'
 Include conf.d/*.conf
 ```
+
+Modern Apache deployments (e.g., Almalinux/RHEL-based systems) manage modules through discrete configuration files under `conf.modules.d/`. This modular approach separates concerns between core configuration and module loading, prevents duplication and conflicts by avoiding multiple `LoadModule` lines, and aligns with package-managed defaults and system updated. Let's add it:
 
 ```bash
 [root@thuner-gw07 ~]# sed -i '/Include conf.d\/\*\.conf/i IncludeOptional conf.modules.d/*.conf' /etc/httpd/conf/httpd.conf
@@ -172,6 +178,8 @@ Include conf.d/*.conf
 IncludeOptional conf.modules.d/*.conf
 Include conf.d/*.conf
 ```
+
+Module loading was migrated from a legacy monolithic model in `httpd.conf` to the standard modular mechanism (`conf.modules.d`), improving maintainability without altering runtime behavior. Checking the Apache syntax:
 
 ```bash
 [root@thuner-gw07 ~]# apachectl -t
@@ -181,16 +189,22 @@ Include conf.d/*.conf
 Syntax OK
 ```
 
+`Syntax OK` means the configuration is valid and Apache can start. There is still the duplicate SSL module warning. Let's confirm it:
+
 ```bash
 [root@thuner-gw07 ~]# grep -R "ssl_module" /etc/httpd
 /etc/httpd/conf.d/ssl.conf:LoadModule ssl_module modules/mod_ssl.so
 /etc/httpd/conf.modules.d/00-ssl.conf:LoadModule ssl_module modules/mod_ssl.so
 ```
 
+`mod_ssl` was being loaded twice. Disable the duplicate load in `ssl.conf` and keep the canonical one in `conf.modules.d/00-ssl.conf` is enough to mitigate the warning:
+
 ```bash
 [root@thuner-gw07 ~]# sed -i '/^\s*LoadModule ssl_module/s/^/#/' /etc/httpd/conf.d/ssl.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf.d/ssl.conf | grep -E 'LoadModule ssl_module'
 ```
+
+Now a single source of truth for module loading is enforced. Now let's focus on the `AH00671: The Alias directive in /etc/httpd/conf/httpd.conf at line 571 will probably never match because it overlaps an earlier Alias` warning:
 
 ```bash
 [root@thuner-gw07 ~]# sed -n '571p' /etc/httpd/conf/httpd.conf
@@ -200,10 +214,14 @@ Alias /icons/ "/var/www/icons/"
 /etc/httpd/conf/httpd.conf:Alias /icons/ "/var/www/icons/"
 ```
 
+This `Alias` overlap warning means there are two `Alias` directives and one shadows the other, so one mapping is effectively dead/unreachable. We see multiple `Alias /icons/` definitions existed. Apache uses the first match and the later one is ignored. Let's remove the conflicting `Alias`, ensuring only one mapping reamins active:
+
 ```bash
 [root@thuner-gw07 ~]# sed -i '/^\s*Alias \/icons\//s/^/#/' /etc/httpd/conf.d/autoindex.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf.d/autoindex.conf | grep -E 'Alias /icons/'
 ```
+
+Check Apache syntax again:
 
 ```bash
 [root@thuner-gw07 ~]# apachectl -t
@@ -211,6 +229,7 @@ Alias /icons/ "/var/www/icons/"
 Syntax OK
 ```
 
+The configuration is syntactically valid, but validation exposed legacy artifacts and redundancy, which were systematically cleaned to achieve a consistent and modern Apache setup. Adressing this issues improves configuration clarity, eliminates ambiguity, and aligns the system with modern `httpd 2.4` best practices without altering runtime behavior.
 
 > Global Environment = Apache Kernel or runtime layer
 
