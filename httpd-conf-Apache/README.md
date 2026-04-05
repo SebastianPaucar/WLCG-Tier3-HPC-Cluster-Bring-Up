@@ -237,6 +237,34 @@ The configuration is syntactically valid, but validation exposed legacy artifact
 
 The Main Server configuration defines the default request-processing behavior for unmatched requests and provides inherited defaults for all virtual hosts. It is the fallback HTTP server configuration. This is **the base request-processing context** use when no `<VirtualHost>` matches or as **default values inherited by all `VirtualHost`**. **This section defines the default request processing pipeline** and acts as a template inherited by all `VirutalHost` blocks.
 
+> The Main Server (port `80`) is not longer the Web Server, it is just an **entry point and redirect layer**. HTTP (`80`) = redirect only. HTTPS (`443`) = real application.
+
+The `thuner-gw`'s `httpd.conf` file points to its own canonical server hostname (`thuner-gw.cpp.ualberta.ca`):
+
+```bash
+[root@thuner-gw ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'ServerName'
+ServerName thuner-gw.cpp.ualberta.ca:80
+```
+
+Before IP and hostname migration on `thuner-gw07`, we can effectively disable the old hostname and introduce a new canonical identity that references `thuner-gw07`:
+
+```bash
+[root@thuner-gw07 ~]# sed -i 's|^ServerName thuner-gw.cpp.ualberta.ca:80|#&|' /etc/httpd/conf/httpd.conf
+[root@thuner-gw07 ~]# sed -i '/^#ServerName /a ServerName thuner-gw07.cpp.ualberta.ca:80' /etc/httpd/conf/httpd.conf
+[root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E 'ServerName'
+ServerName thuner-gw07.cpp.ualberta.ca:80
+```
+
+This modification is just temporary. `<Directory>` and `<Files>` blocks are part of the **filesystem authorization + behavior layer**.
+
+> Inside `<Directory>` you define access control (`Require`), `.htaccess` behavior `AllowOverride`, features (`Options`) and execution permissions. `<Directory>` works on **real disk paths, not URLs**.
+
+> `<Files>` applies rules to specific files (by name or regex). `<Files>` is filename-based filtering on top of directory rules.
+
+> `<Directory>` and `<Files>` refine behavior. Think of it like: **Main Server = Start Apache + Listen here + Load Modules**. `<Directory>/<Files>` is what is allowed to happen on the filesystem.
+
+Let's modify this authorization layer of Apache's request pipeline. It is good to note that:
+
 ```bash
 [root@thuner-gw ~]# sed -n -E '/<(Directory|Files)/,/<\/(Directory|Files)>/p' /etc/httpd/conf/httpd.conf | grep -vE '^\s*#'
 <Directory />
@@ -293,22 +321,32 @@ The Main Server configuration defines the default request-processing behavior fo
     </Directory>
 ```
 
+We need to convert the `thuner-gw`'s native `httpd 2.2.15` Apache syntax into the proper `2.4.620` `thuner-gw07`'s Apache syntax. Let's do it:
+
 ```bash
 [root@thuner-gw07 ~]# sed -i -E '
   /Order allow,deny/ {
     N
     /Allow from all/ {
       s/Order allow,deny\n\s*Allow from all/Require all granted/
+      b
+    }
+    /Deny from all/ {
+      s/Order allow,deny\n\s*Deny from all/Require all denied/
+      b
     }
   }
   /Order deny,allow/ {
     N
     /Deny from all/ {
       s/Order deny,allow\n\s*Deny from all/Require all denied/
+      b
     }
   }
 ' /etc/httpd/conf/httpd.conf
 ```
+
+This is exactly the required migration from `mod_access_compat` to `mod_authz_core`.
 
 ```bash
 [root@thuner-gw07 ~]# sed -n -E '/<(Directory|Files)/,/<\/(Directory|Files)>/p' /etc/httpd/conf/httpd.conf | grep -vE '^\s*#'
@@ -336,8 +374,7 @@ The Main Server configuration defines the default request-processing behavior fo
     </LimitExcept>
 </Directory>
 <Files ~ "^\.ht">
-    Order allow,deny
-    Deny from all
+   Require all denied
 </Files>
 <Directory "/var/www/icons">
     Options Indexes MultiViews
@@ -360,6 +397,7 @@ The Main Server configuration defines the default request-processing behavior fo
     </Directory>
 ```
 
+Legacy access control directives based on `Order`, `Allow`, and `Deny` were migrated to the modern `Require`-based syntax provided by `mod_authz_core`. This ensures compatibility with Apache `2.4` and removes reliance on the deprecated `mod_access_compat` module. Let's validate it:
 
 ```bash
 [root@thuner-gw07 ~]# apachectl -t
@@ -367,21 +405,28 @@ The Main Server configuration defines the default request-processing behavior fo
 Syntax OK
 ```
 
+Although the syntax check passed, this indicates the presence of a deprecated directive (`AH00117` warning). Let's see it in line 456:
+
 ```bash
 [root@thuner-gw ~]# grep -vE '^\s*#'  /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
 DefaultType text/plain
 ```
+
+`DefaultType text/plain` was used to define a fallback MIME type for responses when no explicit `Content-Type` was set. From Apache `2.4`, `DefaultType` have been deprecated, Modern Apache relies on `mod_mime`, explicit `Content-Type` headers and proper handler configuration. This should be disabled safely:
 
 ```bash
 [root@thuner-gw07 ~]# sed -i '/^\s*DefaultType/s/^/#/' /etc/httpd/conf/httpd.conf
 [root@thuner-gw07 ~]# grep -vE '^\s*#' /etc/httpd/conf/httpd.conf | grep -E "DefaultType"
 ```
 
+Validating again:
+
 ```bash
 [root@thuner-gw07 ~]# apachectl -t
 Syntax OK
 ```
 
+The deprecation warning is no longer present. The `DefaultType` directive was removed as part of the transition to Apache `2.4`, where implicit MIME fallback behavior is no longer supported.
 
 > If a request comes in Client - Port `80` - No `VirtualHost` match, Apache uses the Main Server configuration.
 
@@ -400,7 +445,6 @@ Contains per-endpoint / per-domain request routing contexts. Each `<VirtualHost>
 > When HTTPS request (Client - port `443`), Apache matches `Listen 443`, selects `<VirtualHost *:443>`, and then applies TLS + routing 
 
 > `VirtualHost` = isolated endpoint (HTTP or HTTPS)
-
 
 > The TLS configuration is defined in `ssl.conf`, which is included into the main Apache configuration via Include `conf.d/*.conf`. During runtime, Apache applies this configuration when handling HTTPS connections through the `mod_ssl` module.
 
@@ -443,3 +487,11 @@ All configuration files (`conf.d.module/*.conf` and `conf.d/*.conf`) are loaded 
 > `httpd.conf` includes `ssl.conf` at **startup**, and Apache builds a full configuration that already contains the `443` endpoint before any request happens.
 
 > Apache selects the correct endpoint based on the incoming port (`80` vs `443`)
+
+## Set up the configuration
+
+To run this `README.md`, execute as **root**:
+
+```bash
+[root@thuner-gw07 httpd-conf-Apache] bash httpd-conf-Twiki_Apache.sh
+```
