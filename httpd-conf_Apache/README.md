@@ -493,5 +493,5 @@ All configuration files (`conf.d.module/*.conf` and `conf.d/*.conf`) are loaded 
 To run this `README.md`, execute as **root**:
 
 ```bash
-[root@thuner-gw07 httpd-conf-Apache] bash httpd-conf-Twiki_Apache.sh
+[root@thuner-gw07 httpd-conf_Apache] bash httpd-conf_Apache.sh
 ```

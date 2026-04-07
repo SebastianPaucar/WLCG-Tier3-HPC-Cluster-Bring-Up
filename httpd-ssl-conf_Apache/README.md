@@ -140,5 +140,5 @@ During the migration:
 To run this `README.md`, execute as **root**:
 
 ```bash
-[root@thuner-gw07 httpd-ssl-conf-Twiki_Apache] bash httpd-ssl-conf-Twiki_Apache.sh
+[root@thuner-gw07 httpd-ssl-conf_Apache] bash httpd-ssl-conf_Apache.sh
 ```
