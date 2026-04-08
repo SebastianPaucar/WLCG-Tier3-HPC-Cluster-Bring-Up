@@ -19,8 +19,9 @@ ScriptAlias /do "/home/Downloads/TWiki/twiki/bin"
 ScriptAlias /pub         "/home/Downloads/TWiki/twiki/bin/viewfile"
 ```
 
-This means requests starting with `/do/` **are not served from** `/var/www/html/`. TWiki is invoked only when URLs match `ScriptAlias` rules. The connection between both layers is purely URL-based. They are routed to TWiki Perl CGI scripts. Here is the  **WWW + Apache + Twiki** workflow:
+This means requests starting with `/do/` **are not served from** `/var/www/html/`. TWiki is invoked only when URLs match `ScriptAlias` rules. The connection between both layers is purely URL-based. They are routed to TWiki Perl CGI scripts. Here is the  **WWW + Apache + Twiki** architecture:
 
+![www-conf_html Architecture](../images/www-conf_html_Architecture.png)
 
 So we can verify the **role of `/var/www/html`:**
 
